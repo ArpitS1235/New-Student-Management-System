@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SMS Secure Final</title>
+<style>
+body{margin:0;font-family:Arial;display:flex}
+.sidebar{width:230px;background:#0f172a;color:#fff;height:100vh;padding:20px}
+.sidebar button{width:100%;margin:8px 0;padding:10px;border:none;background:#1e293b;color:#fff;cursor:pointer;display:none}
+.main{flex:1;padding:20px;background:#e2e8f0}
+.card{background:#fff;padding:20px;border-radius:10px}
+.hidden{display:none}
+input,select{width:100%;padding:8px;margin-top:8px}
+table{width:100%;border-collapse:collapse;margin-top:15px}
+th,td{border:1px solid #ccc;padding:8px;text-align:center}
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+<button id="loginBtn" onclick="showPage('login')" style="display:block">Login</button>
+<button class="student-only" onclick="showPage('student')">Student</button>
+<button class="teacher-only" onclick="showPage('teacher')">Teacher</button>
+<button class="teacher-only" onclick="showPage('report')">Reports</button>
+<button class="admin-only" onclick="showPage('adminStudents')">Admin Students</button>
+<button class="admin-only" onclick="showPage('adminTeachers')">Admin Teachers</button>
+</div>
+
+<div class="main">
+
+<div id="login" class="card">
+<h2>Login</h2>
+<select id="role">
+<option value="student">Student</option>
+<option value="teacher">Teacher</option>
+<option value="admin">Admin</option>
+</select>
+<input id="username" placeholder="Username">
+<input id="password" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+</div>
+
+<div id="student" class="card hidden">
+<h3>Student Registration</h3>
+<input id="sname" placeholder="Name">
+<input id="age" placeholder="Age">
+<input id="email" placeholder="Email">
+<input id="address" placeholder="Address">
+<select id="course"><option>BBA</option><option>BCA</option><option>MCA</option></select>
+<button onclick="registerStudent()">Register</button>
+<p id="rollDisplay"></p>
+</div>
+
+<div id="teacher" class="card hidden"><h3>Teacher Dashboard</h3><div id="studentTable"></div></div>
+
+<div id="report" class="card hidden">
+<h3>Reports</h3>
+<select id="reportSelect"></select>
+<button onclick="generateReport()">View</button>
+<div id="reportCard"></div>
+<button onclick="window.print()">Print</button>
+</div>
+
+<div id="adminStudents" class="card hidden"><h3>Manage Students</h3><div id="adminStudentTable"></div></div>
+
+<div id="adminTeachers" class="card hidden">
+<h3>Manage Teachers</h3>
+<input id="tname" placeholder="Name">
+<input id="tdept" placeholder="Department">
+<input id="tsalary" placeholder="Salary">
+<input id="tinfo" placeholder="Info">
+<button onclick="addTeacher()">Add Teacher</button>
+<div id="teacherTable"></div>
+</div>
+
+</div>
+
+<script>
+let currentRole="";
+let isLoggedIn=false;
+
+function showPage(id){
+ if(!isLoggedIn && id!=='login'){
+   alert('Please login first');
+   return;
+ }
+ document.querySelectorAll('.card').forEach(c=>c.classList.add('hidden'));
+ document.getElementById(id).classList.remove('hidden');
+ if(id==='teacher') loadStudents();
+ if(id==='report') loadReport();
+ if(id==='adminStudents') loadAdminStudents();
+ if(id==='adminTeachers') loadTeachers();
+}
+
+function applyAccess(){
+ document.querySelectorAll('.student-only,.teacher-only,.admin-only').forEach(b=>b.style.display='none');
+ if(currentRole==='student') document.querySelectorAll('.student-only').forEach(b=>b.style.display='block');
+ if(currentRole==='teacher') document.querySelectorAll('.teacher-only').forEach(b=>b.style.display='block');
+ if(currentRole==='admin') document.querySelectorAll('.admin-only').forEach(b=>b.style.display='block');
+}
+
+let creds={student:{u:'student',p:'123'},teacher:{u:'teacher',p:'123'},admin:{u:'admin',p:'123'}};
+
+function login(){
+ let r=role.value;
+ let u=username.value;
+ let p=password.value;
+
+ if(u===creds[r].u && p===creds[r].p){
+  isLoggedIn=true;
+  currentRole=r;
+  applyAccess();
+
+  if(r==='admin') showPage('adminStudents');
+  else showPage(r);
+ } else alert('Invalid credentials');
+}
+
+if(!localStorage.students) localStorage.students='[]';
+if(!localStorage.teachers) localStorage.teachers='[]';
+
+function registerStudent(){
+ let arr=JSON.parse(localStorage.students);
+ let roll='R'+(arr.length+1);
+ arr.push({name:sname.value,age:age.value,email:email.value,address:address.value,course:course.value,roll,weekly:0,monthly:0});
+ localStorage.students=JSON.stringify(arr);
+ rollDisplay.innerText='Roll: '+roll;
+}
+
+function loadStudents(){
+ let arr=JSON.parse(localStorage.students);
+ let html='<table><tr><th>Name</th><th>Roll</th><th>Course</th><th>Weekly</th><th>Monthly</th><th>Save</th></tr>';
+ arr.forEach((s,i)=>{
+ html+=`<tr><td>${s.name}</td><td>${s.roll}</td><td>${s.course}</td>
+ <td><input id=w${i} value="${s.weekly}"></td>
+ <td><input id=m${i} value="${s.monthly}"></td>
+ <td><button onclick="saveMarks(${i})">Save</button></td></tr>`;
+ });
+ studentTable.innerHTML=html+'</table>';
+}
+
+function saveMarks(i){
+ let arr=JSON.parse(localStorage.students);
+ arr[i].weekly=document.getElementById('w'+i).value;
+ arr[i].monthly=document.getElementById('m'+i).value;
+ localStorage.students=JSON.stringify(arr);
+ loadStudents();
+}
+
+function loadReport(){
+ let arr=JSON.parse(localStorage.students);
+ reportSelect.innerHTML=arr.map((s,i)=>`<option value=${i}>${s.name}</option>`).join('');
+}
+
+function generateReport(){
+ let s=JSON.parse(localStorage.students)[reportSelect.value];
+ reportCard.innerHTML=`<h3>${s.name}</h3>Age:${s.age}<br>Email:${s.email}<br>Address:${s.address}<br><canvas id='c'></canvas>`;
+ let ctx=document.getElementById('c').getContext('2d');
+ ctx.fillRect(50,200-s.weekly*2,40,s.weekly*2);
+ ctx.fillRect(120,200-s.monthly*2,40,s.monthly*2);
+}
+
+function loadAdminStudents(){
+ let arr=JSON.parse(localStorage.students);
+ let html='<table><tr><th>Name</th><th>Age</th><th>Email</th><th>Course</th><th>Save</th><th>Delete</th></tr>';
+ arr.forEach((s,i)=>{
+ html+=`<tr>
+ <td><input id=name${i} value="${s.name}"></td>
+ <td><input id=age${i} value="${s.age}"></td>
+ <td><input id=email${i} value="${s.email}"></td>
+ <td><input id=course${i} value="${s.course}"></td>
+ <td><button onclick="updateStudent(${i})">Save</button></td>
+ <td><button onclick="deleteStudent(${i})">Delete</button></td>
+ </tr>`;
+ });
+ adminStudentTable.innerHTML=html+'</table>';
+}
+
+function updateStudent(i){
+ let arr=JSON.parse(localStorage.students);
+ arr[i].name=document.getElementById('name'+i).value;
+ arr[i].age=document.getElementById('age'+i).value;
+ arr[i].email=document.getElementById('email'+i).value;
+ arr[i].course=document.getElementById('course'+i).value;
+ localStorage.students=JSON.stringify(arr);
+ loadAdminStudents();
+}
+
+function deleteStudent(i){
+ let arr=JSON.parse(localStorage.students);
+ arr.splice(i,1);
+ localStorage.students=JSON.stringify(arr);
+ loadAdminStudents();
+}
+
+function addTeacher(){
+ let t=JSON.parse(localStorage.teachers);
+ t.push({name:tname.value,dept:tdept.value,salary:tsalary.value,info:tinfo.value});
+ localStorage.teachers=JSON.stringify(t);
+ loadTeachers();
+}
+
+function loadTeachers(){
+ let t=JSON.parse(localStorage.teachers);
+ let html='<table><tr><th>Name</th><th>Dept</th><th>Salary</th><th>Info</th><th>Save</th><th>Delete</th></tr>';
+ t.forEach((x,i)=>{
+ html+=`<tr>
+ <td><input id=tname${i} value="${x.name}"></td>
+ <td><input id=tdept${i} value="${x.dept}"></td>
+ <td><input id=tsalary${i} value="${x.salary}"></td>
+ <td><input id=tinfo${i} value="${x.info}"></td>
+ <td><button onclick="updateTeacher(${i})">Save</button></td>
+ <td><button onclick="deleteTeacher(${i})">Delete</button></td>
+ </tr>`;
+ });
+ teacherTable.innerHTML=html+'</table>';
+}
+
+function updateTeacher(i){
+ let t=JSON.parse(localStorage.teachers);
+ t[i].name=document.getElementById('tname'+i).value;
+ t[i].dept=document.getElementById('tdept'+i).value;
+ t[i].salary=document.getElementById('tsalary'+i).value;
+ t[i].info=document.getElementById('tinfo'+i).value;
+ localStorage.teachers=JSON.stringify(t);
+ loadTeachers();
+}
+
+function deleteTeacher(i){
+ let t=JSON.parse(localStorage.teachers);
+ t.splice(i,1);
+ localStorage.teachers=JSON.stringify(t);
+ loadTeachers();
+}
+</script>
+
+</body>
+</html>
+
